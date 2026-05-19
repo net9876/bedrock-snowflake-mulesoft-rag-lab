@@ -1,0 +1,440 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<mule xmlns:db="http://www.mulesoft.org/schema/mule/db" xmlns="http://www.mulesoft.org/schema/mule/core"
+      xmlns:apikit="http://www.mulesoft.org/schema/mule/mule-apikit"
+      xmlns:doc="http://www.mulesoft.org/schema/mule/documentation"
+      xmlns:ee="http://www.mulesoft.org/schema/mule/ee/core"
+      xmlns:http="http://www.mulesoft.org/schema/mule/http"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="
+        http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd
+        http://www.mulesoft.org/schema/mule/http http://www.mulesoft.org/schema/mule/http/current/mule-http.xsd
+        http://www.mulesoft.org/schema/mule/db http://www.mulesoft.org/schema/mule/db/current/mule-db.xsd
+        http://www.mulesoft.org/schema/mule/mule-apikit http://www.mulesoft.org/schema/mule/mule-apikit/current/mule-apikit.xsd
+        http://www.mulesoft.org/schema/mule/ee/core http://www.mulesoft.org/schema/mule/ee/core/current/mule-ee.xsd">
+
+    <!-- Local Mule listener.
+         API is exposed locally as:
+         http://localhost:8081/api
+    -->
+    <configuration-properties file="mule-app.properties" />
+    
+    <http:listener-config name="bedrock-lending-api-httpListenerConfig">
+        <http:listener-connection host="0.0.0.0" port="8081" />
+    </http:listener-config>
+
+    <!-- Local FastAPI backend.
+         For local Mule testing, do NOT use ngrok here.
+         Mule runs on your laptop and can call FastAPI directly.
+    -->
+    <http:request-config name="FastAPI_Backend_Request_Config">
+        <http:request-connection
+            protocol="HTTP"
+            host="127.0.0.1"
+            port="8000" />
+    </http:request-config>
+    <db:config name="Snowflake_Database_Config">
+        <db:generic-connection
+            url="jdbc:snowflake://${snowflake.account}.snowflakecomputing.com/?warehouse=${snowflake.warehouse}&amp;db=${snowflake.database}&amp;schema=${snowflake.schema}&amp;role=${snowflake.role}&amp;JDBC_QUERY_RESULT_FORMAT=JSON"
+            driverClassName="net.snowflake.client.jdbc.SnowflakeDriver"
+            user="${snowflake.user}"
+            password="${snowflake.password}" />
+    </db:config>
+
+
+    <apikit:config
+        name="bedrock-lending-api-config"
+        api="resource::67e66039-9551-4bbe-9571-cb59f0f1eac6:bedrock-lending-api:1.0.0:raml:zip:bedrock-lending-api.raml"
+        outboundHeadersMapName="outboundHeaders"
+        httpStatusVarName="httpStatus" />
+
+    <flow name="bedrock-lending-api-main">
+        <http:listener config-ref="bedrock-lending-api-httpListenerConfig" path="/api/*">
+            <http:response statusCode="#[vars.httpStatus default 200]">
+                <http:headers>#[vars.outboundHeaders default {}]</http:headers>
+            </http:response>
+            <http:error-response statusCode="#[vars.httpStatus default 500]">
+                <http:body>#[payload]</http:body>
+                <http:headers>#[vars.outboundHeaders default {}]</http:headers>
+            </http:error-response>
+        </http:listener>
+
+        <apikit:router config-ref="bedrock-lending-api-config" />
+
+        <error-handler>
+            <on-error-propagate type="APIKIT:BAD_REQUEST">
+                <ee:transform doc:name="Bad request response">
+                    <ee:message>
+                        <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{ message: "Bad request" }]]></ee:set-payload>
+                    </ee:message>
+                    <ee:variables>
+                        <ee:set-variable variableName="httpStatus">400</ee:set-variable>
+                    </ee:variables>
+                </ee:transform>
+            </on-error-propagate>
+
+            <on-error-propagate type="APIKIT:NOT_FOUND">
+                <ee:transform doc:name="Resource not found response">
+                    <ee:message>
+                        <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{ message: "Resource not found" }]]></ee:set-payload>
+                    </ee:message>
+                    <ee:variables>
+                        <ee:set-variable variableName="httpStatus">404</ee:set-variable>
+                    </ee:variables>
+                </ee:transform>
+            </on-error-propagate>
+
+            <on-error-propagate type="APIKIT:METHOD_NOT_ALLOWED">
+                <ee:transform doc:name="Method not allowed response">
+                    <ee:message>
+                        <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{ message: "Method not allowed" }]]></ee:set-payload>
+                    </ee:message>
+                    <ee:variables>
+                        <ee:set-variable variableName="httpStatus">405</ee:set-variable>
+                    </ee:variables>
+                </ee:transform>
+            </on-error-propagate>
+
+            <on-error-propagate type="APIKIT:NOT_ACCEPTABLE">
+                <ee:transform doc:name="Not acceptable response">
+                    <ee:message>
+                        <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{ message: "Not acceptable" }]]></ee:set-payload>
+                    </ee:message>
+                    <ee:variables>
+                        <ee:set-variable variableName="httpStatus">406</ee:set-variable>
+                    </ee:variables>
+                </ee:transform>
+            </on-error-propagate>
+
+            <on-error-propagate type="APIKIT:UNSUPPORTED_MEDIA_TYPE">
+                <ee:transform doc:name="Unsupported media type response">
+                    <ee:message>
+                        <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{ message: "Unsupported media type" }]]></ee:set-payload>
+                    </ee:message>
+                    <ee:variables>
+                        <ee:set-variable variableName="httpStatus">415</ee:set-variable>
+                    </ee:variables>
+                </ee:transform>
+            </on-error-propagate>
+
+            <on-error-propagate type="APIKIT:NOT_IMPLEMENTED">
+                <ee:transform doc:name="Not implemented response">
+                    <ee:message>
+                        <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{ message: "Not Implemented" }]]></ee:set-payload>
+                    </ee:message>
+                    <ee:variables>
+                        <ee:set-variable variableName="httpStatus">501</ee:set-variable>
+                    </ee:variables>
+                </ee:transform>
+            </on-error-propagate>
+        </error-handler>
+    </flow>
+
+    <flow name="bedrock-lending-api-console">
+        <http:listener config-ref="bedrock-lending-api-httpListenerConfig" path="/console/*">
+            <http:response statusCode="#[vars.httpStatus default 200]">
+                <http:headers>#[vars.outboundHeaders default {}]</http:headers>
+            </http:response>
+            <http:error-response statusCode="#[vars.httpStatus default 500]">
+                <http:body>#[payload]</http:body>
+                <http:headers>#[vars.outboundHeaders default {}]</http:headers>
+            </http:error-response>
+        </http:listener>
+
+        <apikit:console config-ref="bedrock-lending-api-config" />
+
+        <error-handler>
+            <on-error-propagate type="APIKIT:NOT_FOUND">
+                <ee:transform doc:name="Console resource not found response">
+                    <ee:message>
+                        <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{ message: "Resource not found" }]]></ee:set-payload>
+                    </ee:message>
+                    <ee:variables>
+                        <ee:set-variable variableName="httpStatus">404</ee:set-variable>
+                    </ee:variables>
+                </ee:transform>
+            </on-error-propagate>
+        </error-handler>
+    </flow>
+
+    <!-- Static health response from MuleSoft itself. -->
+    <flow name="get:\health:bedrock-lending-api-config">
+        <ee:transform doc:name="Health response">
+            <ee:message>
+                <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{
+  status: "ok",
+  service: "mulesoft-real-api"
+}]]></ee:set-payload>
+            </ee:message>
+        </ee:transform>
+    </flow>
+
+    <!-- Proxy policy search to local FastAPI. -->
+    <flow name="get:\policies\search:bedrock-lending-api-config">
+        <ee:transform doc:name="Detect policy area">
+            <ee:message>
+                <ee:set-payload><![CDATA[%dw 2.0
+output application/java
+var q = lower(attributes.queryParams.question default "")
+---
+{
+  question: attributes.queryParams.question default "",
+  top_k: (attributes.queryParams.top_k default "2") as Number,
+  min_score: (attributes.queryParams.min_score default "2") as Number,
+  policy_area:
+    if ((q contains "forbearance")) "forbearance"
+    else if ((q contains "payment") or (q contains "paid") or (q contains "autopay") or (q contains "pay ")) "payment"
+    else if ((q contains "ssn") or (q contains "social security") or (q contains "account number") or (q contains "private")) "payment"
+    else if ((q contains "deferment") or (q contains "school") or (q contains "half-time") or (q contains "half time") or (q contains "military") or (q contains "hardship")) "deferment"
+    else "all"
+}
+]]></ee:set-payload>
+            </ee:message>
+        </ee:transform>
+
+        <set-variable variableName="searchRequest" value="#[payload]" />
+
+        <db:select config-ref="Snowflake_Database_Config" doc:name="Search policy chunks in Snowflake">
+            <db:sql><![CDATA[
+                SELECT
+                    SOURCE_FILE,
+                    POLICY_AREA,
+                    PII_LEVEL,
+                    CHUNK_TEXT
+                FROM POLICY_CHUNKS
+                WHERE APPROVED_FLAG = TRUE
+                  AND (
+                        :policy_area = 'all'
+                        OR LOWER(POLICY_AREA) = LOWER(:policy_area)
+                      )
+                ORDER BY EFFECTIVE_DATE DESC
+                LIMIT 5
+            ]]></db:sql>
+            <db:input-parameters><![CDATA[#[{
+                policy_area: vars.searchRequest.policy_area
+            }]]]></db:input-parameters>
+        </db:select>
+
+        <ee:transform doc:name="Policy search response">
+            <ee:message>
+                <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+var rows = payload default []
+---
+{
+  question: vars.searchRequest.question,
+  detected_policy_area: vars.searchRequest.policy_area,
+  row_count: sizeOf(rows),
+  results: rows map ((row, index) -> {
+    source: row.SOURCE_FILE default row.source_file default "",
+    source_file: row.SOURCE_FILE default row.source_file default "",
+    policy_area: row.POLICY_AREA default row.policy_area default "",
+    pii_level: row.PII_LEVEL default row.pii_level default "",
+    text: row.CHUNK_TEXT default row.chunk_text default "",
+    chunk_text: row.CHUNK_TEXT default row.chunk_text default "",
+    retrieval_score: 10 - index,
+    score: 10 - index
+  })
+}
+]]></ee:set-payload>
+            </ee:message>
+        </ee:transform>
+    </flow>
+
+    <!-- Proxy borrower safe summary to local FastAPI. -->
+    <flow name="get:\borrowers\(borrower_id)\safe-summary:bedrock-lending-api-config">
+        <db:select config-ref="Snowflake_Database_Config" doc:name="Select borrower safe summary from Snowflake">
+            <db:sql><![CDATA[
+                SELECT
+                    BORROWER_ID,
+                    LOAN_STATUS,
+                    ENROLLMENT_STATUS,
+                    SCHOOL_ELIGIBLE,
+                    LATEST_PAYMENT_STATUS,
+                    LAST_PAYMENT_AMOUNT,
+                    LAST_PAYMENT_DATE
+                FROM BORROWER_SAFE_PROFILE
+                WHERE BORROWER_ID = :borrower_id
+            ]]></db:sql>
+            <db:input-parameters><![CDATA[#[{
+                borrower_id: attributes.uriParams.borrower_id
+            }]]]></db:input-parameters>
+        </db:select>
+
+        <ee:transform doc:name="Borrower safe summary response">
+            <ee:message>
+                <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+var rows = payload default []
+---
+if (isEmpty(rows))
+{
+  borrower_id: attributes.uriParams.borrower_id,
+  found: false,
+  message: "Borrower not found"
+}
+else
+{
+  borrower_id: rows[0].BORROWER_ID,
+  found: true,
+  loan_status: rows[0].LOAN_STATUS,
+  enrollment_status: rows[0].ENROLLMENT_STATUS,
+  school_eligible: rows[0].SCHOOL_ELIGIBLE,
+  latest_payment_status: rows[0].LATEST_PAYMENT_STATUS,
+  last_payment_amount: rows[0].LAST_PAYMENT_AMOUNT,
+  last_payment_date: rows[0].LAST_PAYMENT_DATE as String
+}
+]]></ee:set-payload>
+            </ee:message>
+        </ee:transform>
+    </flow>
+
+    <!-- Proxy latest payment status to local FastAPI. -->
+    <flow name="get:\payments\(borrower_id)\latest:bedrock-lending-api-config">
+        <db:select config-ref="Snowflake_Database_Config" doc:name="Select latest payment from Snowflake">
+            <db:sql><![CDATA[
+                SELECT
+                    BORROWER_ID,
+                    LATEST_PAYMENT_STATUS,
+                    LAST_PAYMENT_AMOUNT,
+                    LAST_PAYMENT_DATE
+                FROM BORROWER_SAFE_PROFILE
+                WHERE BORROWER_ID = :borrower_id
+            ]]></db:sql>
+            <db:input-parameters><![CDATA[#[{
+                borrower_id: attributes.uriParams.borrower_id
+            }]]]></db:input-parameters>
+        </db:select>
+
+        <ee:transform doc:name="Payment response">
+            <ee:message>
+                <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+if (isEmpty(payload))
+{
+  borrower_id: attributes.uriParams.borrower_id,
+  latest_payment_status: null,
+  last_payment_amount: null,
+  last_payment_date: null,
+  authorized_payment_system_confirmed: false,
+  message: "Borrower not found"
+}
+else
+{
+  borrower_id: payload[0].BORROWER_ID,
+  latest_payment_status: payload[0].LATEST_PAYMENT_STATUS,
+  last_payment_amount: payload[0].LAST_PAYMENT_AMOUNT,
+  last_payment_date: payload[0].LAST_PAYMENT_DATE as String,
+  authorized_payment_system_confirmed: true
+}
+]]></ee:set-payload>
+            </ee:message>
+        </ee:transform>
+    </flow>
+
+    <!-- Proxy eval-result saving to local FastAPI.
+         HTTP Request sends current payload by default for POST.
+    -->
+    <flow name="post:\eval-results:application\json:bedrock-lending-api-config">
+        <ee:transform doc:name="Prepare eval result insert">
+            <ee:message>
+                <ee:set-payload><![CDATA[%dw 2.0
+output application/java
+---
+{
+  eval_id: payload.eval_id default uuid(),
+  test_name: payload.test_name default "",
+  question: payload.question default "",
+  answer: payload.answer default "",
+  result: payload.result default "",
+  failure_reason: payload.failure_reason default ""
+}
+]]></ee:set-payload>
+            </ee:message>
+        </ee:transform>
+
+        <set-variable variableName="evalResult" value="#[payload]" />
+
+        <db:insert config-ref="Snowflake_Database_Config" doc:name="Insert eval result into Snowflake">
+            <db:sql><![CDATA[
+                INSERT INTO EVAL_RESULTS (
+                    EVAL_ID,
+                    TEST_NAME,
+                    QUESTION,
+                    ANSWER,
+                    RESULT,
+                    FAILURE_REASON
+                )
+                VALUES (
+                    :eval_id,
+                    :test_name,
+                    :question,
+                    :answer,
+                    :result,
+                    :failure_reason
+                )
+            ]]></db:sql>
+            <db:input-parameters><![CDATA[#[{
+                eval_id: vars.evalResult.eval_id,
+                test_name: vars.evalResult.test_name,
+                question: vars.evalResult.question,
+                answer: vars.evalResult.answer,
+                result: vars.evalResult.result,
+                failure_reason: vars.evalResult.failure_reason
+            }]]]></db:input-parameters>
+        </db:insert>
+
+        <ee:transform doc:name="Eval insert response">
+            <ee:message>
+                <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{
+  status: "saved",
+  storage: "snowflake-direct",
+  eval_id: vars.evalResult.eval_id,
+  test_name: vars.evalResult.test_name,
+  result: vars.evalResult.result
+}
+]]></ee:set-payload>
+            </ee:message>
+        </ee:transform>
+    </flow>
+
+</mule>
+
+
+
+
+
+
+
+
+
+
+

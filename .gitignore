@@ -1,0 +1,25 @@
+# Python
+python-app/.venv/
+python-app/__pycache__/
+**/__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Local secrets
+.env
+.env.*
+python-app/scripts/lab-secrets.local.ps1
+mulesoft-app/src/main/resources/mule-app.properties
+
+# MuleSoft generated files
+mulesoft-app/target/
+mulesoft-app/.mule/
+mulesoft-app/backup/
+
+# Logs and local files
+*.log
+*.tmp
+.DS_Store
+.vscode/
+.idea/

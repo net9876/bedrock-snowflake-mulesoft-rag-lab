@@ -1,0 +1,8 @@
+boto3
+fastapi
+uvicorn
+requests
+pydantic
+snowflake-connector-python
+
+

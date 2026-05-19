@@ -1,0 +1,11 @@
+# mule-app.properties.example
+# Copy this file to mule-app.properties for local execution.
+# Do NOT commit mule-app.properties with real credentials.
+
+snowflake.account=YOUR_SNOWFLAKE_ACCOUNT
+snowflake.user=YOUR_SNOWFLAKE_USER
+snowflake.password=YOUR_SNOWFLAKE_PASSWORD
+snowflake.warehouse=BEDROCK_LAB_WH
+snowflake.database=BEDROCK_LAB
+snowflake.schema=RAG
+snowflake.role=ACCOUNTADMIN
