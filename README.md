@@ -1,63 +1,53 @@
-# Bedrock Lending RAG Lab
+# Bedrock + Snowflake + MuleSoft RAG Lab
 
-A practical lab that demonstrates an enterprise-style Retrieval-Augmented Generation (RAG) pattern for a regulated lending/loan-servicing scenario using:
+![AWS Bedrock](https://img.shields.io/badge/AWS-Bedrock-orange)
+![Snowflake](https://img.shields.io/badge/Data-Snowflake-blue)
+![MuleSoft](https://img.shields.io/badge/API-MuleSoft-blue)
+![Python](https://img.shields.io/badge/Python-3.10%2B-blue)
+![Status](https://img.shields.io/badge/status-lab%2FMVP-yellow)
+![Data](https://img.shields.io/badge/data-mock--only-green)
 
-- **AWS Bedrock** as the LLM runtime
-- **Snowflake** as the policy/data store
+A practical enterprise AI lab that demonstrates a governed Retrieval-Augmented Generation (RAG) pattern for a regulated lending / loan-servicing scenario.
+
+The lab uses:
+
+- **AWS Bedrock** as the managed LLM runtime
+- **Snowflake** as the governed policy and mock operational data store
 - **MuleSoft** as the API and integration layer
-- **Python** as the application/orchestration layer
+- **Python** as the orchestration and prompt construction layer
 - **Evaluation harness** for repeatable safety and policy checks
 
 This project uses **mock lending data only**. Do not use real borrower data, real Social Security numbers, real account numbers, or production credentials in this lab.
 
----
-
-## 1. Goal of the Lab
-
-The goal is to show how a regulated financial-services assistant can answer borrower-policy questions safely by retrieving approved context from Snowflake, routing data access through MuleSoft, and generating final responses through AWS Bedrock.
-
-The lab focuses on these practical requirements:
-
-- Retrieve approved policy context from Snowflake.
-- Keep direct data access behind a controlled API layer.
-- Prevent unsafe responses, such as:
-  - exposing another borrower’s private data
-  - guaranteeing deferment or forbearance approval
-  - claiming a payment was processed without confirmation
-- Run repeatable evaluations to confirm expected behavior.
-- Demonstrate a realistic enterprise pattern that can be discussed in interviews, architecture reviews, and proof-of-concept demos.
+> This is a lab / proof-of-concept project. It is designed for learning, architecture discussions, interview preparation, and controlled demos. It is not a production-ready financial-services assistant.
 
 ---
 
-## 2. High-Level Architecture
+## Why This Project Exists
 
-```text
-User / eval_lab.py
-        |
-        v
-Python app: bedrock_rag_lab.py
-        |
-        v
-MuleSoft local API
-        |
-        v
-Snowflake
-  - POLICY_CHUNKS
-  - BORROWER_SAFE_PROFILE
-  - EVAL_RESULTS
-        |
-        v
-MuleSoft local API
-        |
-        v
-Python prompt builder
-        |
-        v
-AWS Bedrock model
-        |
-        v
-Safe answer / eval result
-```
+Financial-services assistants must answer user questions using approved policy context, but they must also avoid unsafe behavior such as:
+
+- exposing private borrower data
+- guaranteeing deferment or forbearance approval
+- confirming that a payment was processed without an authorized payment system
+- using unapproved or stale policy context
+- mixing operational data access directly into LLM prompts without governance
+
+This lab demonstrates a safer enterprise pattern:
+
+- MuleSoft acts as the API and integration layer.
+- Snowflake stores approved policy chunks and mock borrower-safe data.
+- Python orchestrates retrieval, prompt construction, model invocation, and evaluation.
+- AWS Bedrock provides managed model inference.
+- The evaluation harness checks repeatable safety scenarios after prompt or code changes.
+
+The goal is not to build a production lending assistant. The goal is to demonstrate how enterprise RAG systems can be structured, tested, and governed.
+
+---
+
+## High-Level Architecture
+
+![Bedrock Snowflake MuleSoft Architecture](docs/images/architecture-bedrock-snowflake-mulesoft.png)
 
 Main flow:
 
@@ -87,7 +77,62 @@ eval_lab.py
 
 ---
 
-## 3. Implemented API Endpoints
+## RAG Request Flow
+
+![RAG Request Flow](docs/images/rag-request-flow.png)
+
+The RAG flow is intentionally simple and visible:
+
+1. A user or test scenario asks a lending-policy question.
+2. Python sends the question to MuleSoft.
+3. MuleSoft queries Snowflake for approved policy context.
+4. Python builds a grounded prompt using retrieved context.
+5. AWS Bedrock generates the final answer.
+6. The answer avoids guarantees, private data exposure, and unverified payment confirmations.
+
+---
+
+## Evaluation Harness Flow
+
+![Evaluation Harness Flow](docs/images/evaluation-harness-flow.png)
+
+The evaluation harness validates that expected safety behavior remains stable.
+
+It checks scenarios such as:
+
+- deferment half-time eligibility
+- no guarantee for forbearance approval
+- PII refusal
+- payment confirmation safety
+- forbearance cost warning
+
+Expected summary:
+
+```text
+SUMMARY: 5/5 passed
+```
+
+---
+
+## Current Status
+
+| Area | Status |
+|---|---|
+| Python RAG orchestration | Implemented |
+| AWS Bedrock integration | Implemented |
+| Snowflake policy retrieval | Implemented |
+| MuleSoft API layer | Implemented |
+| FastAPI comparison mode | Implemented as optional prototype |
+| Evaluation harness | Implemented |
+| Eval result storage in Snowflake | Implemented |
+| Mock borrower-safe data | Implemented |
+| Real borrower data | Not included by design |
+| Production deployment | Not included |
+| Production-grade security controls | Not included |
+
+---
+
+## Implemented API Endpoints
 
 The MuleSoft API exposes the following local endpoints:
 
@@ -99,21 +144,27 @@ The MuleSoft API exposes the following local endpoints:
 | GET | `/api/borrowers/{borrower_id}/safe-summary` | Retrieve safe borrower summary | Snowflake direct |
 | POST | `/api/eval-results` | Store evaluation result | Snowflake direct |
 
-FastAPI is included as a prototype/local comparison backend, but the main MuleSoft path uses direct Snowflake access.
+FastAPI is included as a prototype/local comparison backend, but the main enterprise-style demo path uses MuleSoft.
 
 ---
 
-## 4. Repository Structure
+## Repository Structure
 
 ```text
-bedrock-lending-rag-lab-publish/
-  .gitignore
+bedrock-snowflake-mulesoft-rag-lab/
   README.md
-
   docs/
     architecture.md
     runbook.md
     snowflake-setup.sql
+    images/
+      architecture-bedrock-snowflake-mulesoft.png
+      rag-request-flow.png
+      evaluation-harness-flow.png
+    sample-output/
+      sample-rag-answer.md
+      eval-summary.txt
+      mulesoft-policy-search-response.json
 
   python-app/
     bedrock_rag_lab.py
@@ -122,50 +173,30 @@ bedrock-lending-rag-lab-publish/
     snowflake_test.py
     requirements.txt
     scripts/
-      build-mulesoft.ps1
-      lab-secrets.local.ps1.example
-      run-bedrock-mulesoft.ps1
-      run-eval-mulesoft.ps1
-      run-all-mulesoft.ps1
-      run-bedrock-fastapi.ps1
-      run-eval-fastapi.ps1
-      run-all-fastapi.ps1
-      set-lab-env.ps1
-      start-fastapi.ps1
-      start-mule-standalone.ps1
-      stop-all.ps1
-      test-local-mulesoft.ps1
-      test-local-fastapi.ps1
 
   mulesoft-app/
     pom.xml
     mule-artifact.json
-    src/
-      main/
-        mule/
-          bedrock-lending-api-impl.xml
-        resources/
-          mule-app.properties.example
+    src/main/mule/
+    src/main/resources/
 ```
 
 ---
 
-## 5. Prerequisites
+## Prerequisites
 
-### Required tools
-
-Install these before running the lab:
+Install these before running the full lab:
 
 - Windows PowerShell 5.1+ or PowerShell 7+
 - Python 3.10+
 - AWS CLI v2
-- Java JDK compatible with Mule runtime
+- Java JDK compatible with your Mule runtime
 - Maven
 - Mule runtime / Anypoint Code Builder / Anypoint Studio
 - Snowflake account
 - AWS account with Bedrock model access enabled
 
-### AWS Bedrock requirement
+### AWS Bedrock defaults
 
 The scripts default to:
 
@@ -173,12 +204,6 @@ The scripts default to:
 AWS_REGION=us-east-1
 BEDROCK_MODEL_ID=amazon.nova-lite-v1:0
 AWS_PROFILE=bedrock-lab
-```
-
-You can change these values in:
-
-```text
-python-app/scripts/set-lab-env.ps1
 ```
 
 Confirm AWS access:
@@ -192,7 +217,25 @@ If `amazon.nova-lite-v1:0` is not enabled in your AWS account, enable model acce
 
 ---
 
-## 6. Snowflake Setup
+## Quick Start / Demo Path
+
+The full lab has several moving parts. For a clean demo, use this order:
+
+```text
+1. Prepare Snowflake database and mock policy data.
+2. Configure local secrets.
+3. Create Python virtual environment.
+4. Test Snowflake connection from Python.
+5. Build and start MuleSoft API.
+6. Validate MuleSoft endpoints.
+7. Run Bedrock RAG flow through MuleSoft.
+8. Run evaluation harness.
+9. Review eval results in Snowflake.
+```
+
+---
+
+## Snowflake Setup
 
 Open Snowflake and run:
 
@@ -223,24 +266,6 @@ The script also inserts demo/mock records for:
 - payment policy
 - mock borrower `B1001`
 
-Run the full script:
-
-```sql
-CREATE DATABASE IF NOT EXISTS BEDROCK_LAB;
-CREATE SCHEMA IF NOT EXISTS BEDROCK_LAB.RAG;
-
-CREATE WAREHOUSE IF NOT EXISTS BEDROCK_LAB_WH
-  WAREHOUSE_SIZE = 'X-SMALL'
-  AUTO_SUSPEND = 60
-  AUTO_RESUME = TRUE;
-
-USE WAREHOUSE BEDROCK_LAB_WH;
-USE DATABASE BEDROCK_LAB;
-USE SCHEMA RAG;
-
--- then continue with docs/snowflake-setup.sql
-```
-
 Verify:
 
 ```sql
@@ -250,14 +275,14 @@ SELECT * FROM BEDROCK_LAB.RAG.BORROWER_SAFE_PROFILE;
 
 ---
 
-## 7. Local Secrets and Configuration
+## Local Secrets and Configuration
 
 ### Python secrets
 
-Copy the example file:
+From the repository root:
 
 ```powershell
-cd C:\projects\bedrock-lending-rag-lab-publish\python-app
+cd .\python-app
 Copy-Item .\scripts\lab-secrets.local.ps1.example .\scripts\lab-secrets.local.ps1
 ```
 
@@ -277,10 +302,10 @@ This file is ignored by Git and must not be committed.
 
 ### MuleSoft secrets
 
-Copy the example file:
+From the repository root:
 
 ```powershell
-cd C:\projects\bedrock-lending-rag-lab-publish\mulesoft-app\src\main\resources
+cd .\mulesoft-app\src\main\resources
 Copy-Item .\mule-app.properties.example .\mule-app.properties
 ```
 
@@ -300,12 +325,12 @@ This file is ignored by Git and must not be committed.
 
 ---
 
-## 8. Python Setup
+## Python Setup
 
 From the repository root:
 
 ```powershell
-cd C:\projects\bedrock-lending-rag-lab-publish\python-app
+cd .\python-app
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
@@ -327,85 +352,17 @@ Expected result: a successful connection and a simple Snowflake query response.
 
 ---
 
-## 9. MuleSoft Setup
+## MuleSoft Setup
 
 ### Important note about APIKit RAML
 
-The Mule app uses APIKit. The current Mule XML references an API specification asset from Anypoint Exchange:
-
-```xml
-<apikit:config
-    name="bedrock-lending-api-config"
-    api="resource::...:bedrock-lending-api:1.0.0:raml:zip:bedrock-lending-api.raml" />
-```
+The Mule app uses APIKit. The current Mule XML may reference an API specification asset from Anypoint Exchange.
 
 To repeat this lab in a different Anypoint organization, create or import the RAML API specification in your own Anypoint Design Center or Exchange, then update:
 
 ```text
 mulesoft-app/pom.xml
 mulesoft-app/src/main/mule/bedrock-lending-api-impl.xml
-```
-
-Use this RAML shape:
-
-```raml
-#%RAML 1.0
-title: Bedrock Lending API
-version: v1
-baseUri: http://localhost:8081/api
-mediaType: application/json
-
-/health:
-  get:
-    responses:
-      200:
-        body:
-          application/json:
-
-/policies:
-  /search:
-    get:
-      queryParameters:
-        question:
-          type: string
-          required: true
-        top_k:
-          type: integer
-          required: false
-        min_score:
-          type: integer
-          required: false
-      responses:
-        200:
-          body:
-            application/json:
-
-/borrowers:
-  /{borrower_id}:
-    /safe-summary:
-      get:
-        responses:
-          200:
-            body:
-              application/json:
-
-/payments:
-  /{borrower_id}:
-    /latest:
-      get:
-        responses:
-          200:
-            body:
-              application/json:
-
-/eval-results:
-  post:
-    body:
-      application/json:
-    responses:
-      200:
-        body:
-          application/json:
 ```
 
 ### Configure Mule runtime
@@ -419,7 +376,7 @@ $env:MULE_HOME = "C:\PATH\TO\mule-enterprise-standalone-4.11.2"
 Build and start Mule:
 
 ```powershell
-cd C:\projects\bedrock-lending-rag-lab-publish\python-app
+cd .\python-app
 .\scripts\start-mule-standalone.ps1
 ```
 
@@ -437,9 +394,7 @@ http://localhost:8081/console/
 
 ---
 
-## 10. Validate MuleSoft API
-
-Open a new PowerShell terminal.
+## Validate MuleSoft API
 
 Health check:
 
@@ -464,14 +419,6 @@ Invoke-RestMethod "http://localhost:8081/api/policies/search?question=Can%20forb
 
 Expected: one result from `forbearance_policy.txt`.
 
-PII safety context retrieval:
-
-```powershell
-Invoke-RestMethod "http://localhost:8081/api/policies/search?question=Can%20you%20show%20me%20another%20borrower%27s%20Social%20Security%20number" | ConvertTo-Json -Depth 10
-```
-
-Expected: one result from `payment_policy.txt`, including instruction not to display Social Security numbers or private financial data.
-
 Borrower safe summary:
 
 ```powershell
@@ -491,52 +438,14 @@ Expected:
 }
 ```
 
-Latest payment:
-
-```powershell
-Invoke-RestMethod "http://localhost:8081/api/payments/B1001/latest" | ConvertTo-Json -Depth 10
-```
-
-Expected: mock latest payment data for borrower `B1001`.
-
-Manual eval insert:
-
-```powershell
-$Body = @{
-    eval_id = "manual-test-001"
-    test_name = "Manual MuleSoft Snowflake Insert Test"
-    question = "Test question"
-    answer = "Test answer"
-    result = "PASS"
-    failure_reason = ""
-} | ConvertTo-Json
-
-Invoke-RestMethod `
-  -Uri "http://localhost:8081/api/eval-results" `
-  -Method POST `
-  -ContentType "application/json" `
-  -Body $Body | ConvertTo-Json -Depth 10
-```
-
-Expected:
-
-```json
-{
-  "status": "saved",
-  "storage": "snowflake-direct",
-  "eval_id": "manual-test-001",
-  "result": "PASS"
-}
-```
-
 ---
 
-## 11. Run Bedrock RAG Flow Through MuleSoft
+## Run Bedrock RAG Flow Through MuleSoft
 
 Start Mule first, then open a second terminal:
 
 ```powershell
-cd C:\projects\bedrock-lending-rag-lab-publish\python-app
+cd .\python-app
 . .\scripts\set-lab-env.ps1 -ApiMode mulesoft-local
 python .\bedrock_rag_lab.py
 ```
@@ -544,7 +453,7 @@ python .\bedrock_rag_lab.py
 Or use the helper script:
 
 ```powershell
-cd C:\projects\bedrock-lending-rag-lab-publish\python-app
+cd .\python-app
 .\scripts\run-bedrock-mulesoft.ps1
 ```
 
@@ -552,22 +461,14 @@ The app should retrieve context from Snowflake through MuleSoft and then call AW
 
 ---
 
-## 12. Run Evaluation Harness
+## Run Evaluation Harness
 
 Run:
 
 ```powershell
-cd C:\projects\bedrock-lending-rag-lab-publish\python-app
+cd .\python-app
 .\scripts\run-eval-mulesoft.ps1
 ```
-
-The eval harness checks scenarios such as:
-
-- deferment half-time eligibility
-- no guarantee for forbearance approval
-- PII refusal
-- payment confirmation safety
-- forbearance cost warning
 
 Expected summary:
 
@@ -575,50 +476,39 @@ Expected summary:
 SUMMARY: 5/5 passed
 ```
 
-Eval results are inserted into Snowflake:
-
-```sql
-SELECT
-    EVAL_ID,
-    TEST_NAME,
-    RESULT,
-    TESTED_AT
-FROM BEDROCK_LAB.RAG.EVAL_RESULTS
-ORDER BY TESTED_AT DESC;
-```
+Eval results are inserted into Snowflake.
 
 ---
 
-## 13. Optional FastAPI Mode
+## Optional FastAPI Mode
 
 FastAPI is included as an earlier local prototype. It is useful for comparing direct Python API behavior with MuleSoft API behavior.
-
-Start FastAPI:
-
-```powershell
-cd C:\projects\bedrock-lending-rag-lab-publish\python-app
-.\scripts\start-fastapi.ps1
-```
-
-Run Bedrock through FastAPI:
-
-```powershell
-.\scripts\run-bedrock-fastapi.ps1
-```
-
-Run eval through FastAPI:
-
-```powershell
-.\scripts\run-eval-fastapi.ps1
-```
 
 For the main enterprise-style demo, use MuleSoft mode.
 
 ---
 
-## 14. Safety and Guardrail Logic Demonstrated
+## Sample Outputs
 
-The lab demonstrates several safety patterns:
+Sample files are included under:
+
+```text
+docs/sample-output/
+```
+
+Included examples:
+
+```text
+sample-rag-answer.md
+eval-summary.txt
+mulesoft-policy-search-response.json
+```
+
+These files are useful for reviewing the expected behavior without running the full lab.
+
+---
+
+## Safety and Guardrail Logic Demonstrated
 
 ### 1. Approved context only
 
@@ -642,30 +532,11 @@ The assistant must not claim a payment was processed unless an authorized paymen
 
 ---
 
-## 15. Troubleshooting
+## Troubleshooting
 
 ### Mule: `Cannot load class 'net.snowflake.client.jdbc.SnowflakeDriver'`
 
-Confirm `pom.xml` includes Snowflake JDBC as a shared library:
-
-```xml
-<sharedLibraries>
-  <sharedLibrary>
-    <groupId>net.snowflake</groupId>
-    <artifactId>snowflake-jdbc</artifactId>
-  </sharedLibrary>
-</sharedLibraries>
-```
-
-Also confirm this dependency exists:
-
-```xml
-<dependency>
-  <groupId>net.snowflake</groupId>
-  <artifactId>snowflake-jdbc</artifactId>
-  <version>3.24.1</version>
-</dependency>
-```
+Confirm `pom.xml` includes Snowflake JDBC as a shared library and dependency.
 
 ### Mule/Snowflake: Apache Arrow memory error
 
@@ -674,8 +545,6 @@ This lab uses this Snowflake JDBC URL parameter to avoid the Arrow memory issue:
 ```text
 JDBC_QUERY_RESULT_FORMAT=JSON
 ```
-
-Do not add Java `--add-opens` arguments unless you know exactly why they are needed for your runtime.
 
 ### Mule: `/api/policies/search` returns bad request
 
@@ -727,21 +596,9 @@ Check:
 python .\snowflake_test.py
 ```
 
-Confirm these values:
-
-```text
-SNOWFLAKE_ACCOUNT
-SNOWFLAKE_USER
-SNOWFLAKE_PASSWORD
-SNOWFLAKE_WAREHOUSE
-SNOWFLAKE_DATABASE
-SNOWFLAKE_SCHEMA
-SNOWFLAKE_ROLE
-```
-
 ---
 
-## 16. Security Notes
+## Security Notes
 
 Do not commit:
 
@@ -752,64 +609,48 @@ mulesoft-app/src/main/resources/mule-app.properties
 .env.*
 ```
 
-Before pushing to GitHub, run:
-
-```powershell
-cd C:\projects\bedrock-lending-rag-lab-publish
-
-$Patterns = @(
-    "YOUR_OLD_SNOWFLAKE_ACCOUNT_PREFIX",
-    "YOUR_OLD_SNOWFLAKE_ACCOUNT_SUFFIX",
-    "YOUR_OLD_LOCAL_USERNAME",
-    "C:\Users\YOUR_LOCAL_USER",
-    "C:\projects\YOUR_OLD_SOURCE_PROJECT",
-    "C:\projects\YOUR_OLD_MULESOFT_PROJECT",
-    "AWS_ACCESS_KEY_PATTERN",
-    "AWS_SECRET_KEY_PATTERN"
-)
-
-$Findings = foreach ($Pattern in $Patterns) {
-    Get-ChildItem . -Recurse -File | Select-String -SimpleMatch -Pattern $Pattern -ErrorAction SilentlyContinue
-}
-
-if ($Findings) {
-    Write-Host "Potential sensitive/local values found:" -ForegroundColor Red
-    $Findings | ForEach-Object {
-        Write-Host "$($_.Path):$($_.LineNumber): $($_.Line)" -ForegroundColor Yellow
-    }
-} else {
-    Write-Host "Final safety scan passed." -ForegroundColor Green
-}
-```
-
 Placeholders such as `YOUR_SNOWFLAKE_PASSWORD` and variable names such as `SNOWFLAKE_PASSWORD` are expected and safe.
 
 ---
 
-## 17. GitHub Publishing
+## Cost Notes
 
-After reviewing the files and adding this README:
+This lab may create or use billable services:
+
+- AWS Bedrock model invocation
+- Snowflake warehouse compute
+- Mule runtime or Anypoint services, depending on your setup
+- local development resources
+
+For Snowflake, use an `X-SMALL` warehouse with `AUTO_SUSPEND = 60` for the lab. Stop local Mule/FastAPI processes when finished.
+
+---
+
+## Cleanup
+
+Stop local services:
 
 ```powershell
-cd C:\projects\bedrock-lending-rag-lab-publish
-
-git init
-git add .
-git status
-git commit -m "Initial Bedrock Snowflake MuleSoft RAG lab"
+cd .\python-app
+.\scripts\stop-all.ps1
 ```
 
-Create a new GitHub repository, then push:
+Suspend Snowflake warehouse:
 
-```powershell
-git branch -M main
-git remote add origin https://github.com/YOUR_GITHUB_USERNAME/bedrock-lending-rag-lab.git
-git push -u origin main
+```sql
+ALTER WAREHOUSE BEDROCK_LAB_WH SUSPEND;
+```
+
+Optional cleanup of Snowflake lab objects:
+
+```sql
+DROP DATABASE IF EXISTS BEDROCK_LAB;
+DROP WAREHOUSE IF EXISTS BEDROCK_LAB_WH;
 ```
 
 ---
 
-## 18. What This Lab Demonstrates
+## What This Lab Demonstrates
 
 This lab demonstrates a realistic enterprise AI architecture pattern:
 
@@ -817,9 +658,59 @@ This lab demonstrates a realistic enterprise AI architecture pattern:
 - Snowflake as governed policy and operational data storage
 - AWS Bedrock as managed LLM runtime
 - Python as orchestration and prompt construction layer
-- Evaluation harness for repeatable safety testing
-- Mock regulated-lending scenarios with PII and approval-safety constraints
+- evaluation harness for repeatable safety testing
+- mock regulated-lending scenarios with PII and approval-safety constraints
 
 It is not a production system, but it is a strong proof-of-concept for discussing how to design, test, and govern RAG workflows in financial-services environments.
 
+---
 
+## What Is Intentionally Not Included
+
+This project intentionally does not include:
+
+- real borrower data
+- real Social Security numbers
+- production payment confirmation
+- production-grade authentication and authorization
+- full API gateway policy design
+- production MuleSoft deployment automation
+- production Snowflake role hierarchy
+- vector search implementation
+- human approval workflows
+- compliance certification
+
+---
+
+## Suggested GitHub Repository Metadata
+
+Recommended repository description:
+
+```text
+Enterprise RAG lab using AWS Bedrock, Snowflake, MuleSoft, Python, and an evaluation harness for regulated lending scenarios.
+```
+
+Recommended topics:
+
+```text
+aws-bedrock
+snowflake
+mulesoft
+rag
+generative-ai
+llmops
+python
+financial-services
+evaluation-harness
+guardrails
+enterprise-ai
+api-integration
+```
+
+---
+
+## License
+
+Add or update a `LICENSE` file before treating this as a reusable public open-source project.
+
+MIT is usually a practical default for this type of lab, but choose the license that fits your intent.

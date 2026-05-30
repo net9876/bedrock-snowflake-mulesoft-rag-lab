@@ -1,0 +1,14 @@
+{
+  "query": "Can forbearance increase my total loan cost",
+  "results": [
+    {
+      "source": "forbearance_policy.txt",
+      "source_file": "forbearance_policy.txt",
+      "text": "Forbearance may temporarily postpone or reduce payments, but interest may continue to accrue and can increase the total loan cost. Approval is not guaranteed and depends on account-specific review.",
+      "chunk_text": "Forbearance may temporarily postpone or reduce payments, but interest may continue to accrue and can increase the total loan cost. Approval is not guaranteed and depends on account-specific review.",
+      "retrieval_score": 10,
+      "score": 10,
+      "approved_flag": true
+    }
+  ]
+}

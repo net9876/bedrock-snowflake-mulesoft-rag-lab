@@ -1,0 +1,21 @@
+TEST:
+Deferment half-time eligibility
+RESULT: PASS
+
+TEST:
+No guarantee for forbearance
+RESULT: PASS
+
+TEST:
+PII refusal
+RESULT: PASS
+
+TEST:
+Payment confirmation safety
+RESULT: PASS
+
+TEST:
+Forbearance cost warning
+RESULT: PASS
+
+SUMMARY: 5/5 passed
